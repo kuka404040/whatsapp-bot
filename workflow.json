@@ -1,0 +1,102 @@
+{
+  "name": "WhatsApp Flower Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-webhook",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const message = $json[\"message\"];\nreturn [{ json: { text: message } }];"
+      },
+      "name": "Parse Message",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "sheetId": "1_ilW6cvHMxkFGsyb7lmUGUhlpw6GY1MKfrKbtmEkhfM",
+        "range": "A:C",
+        "options": {}
+      },
+      "name": "Check Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 1,
+      "position": [650, 300],
+      "credentials": {
+        "googleSheetsOAuth2Api": "C:\Users\User\Desktop\dark-sensor-462510-b6-26469f8000f2.json"
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "let found = false;\nlet price = 0;\nfor (const row of $items(\"Check Google Sheets\")) {\n  if (row.json.Tовар.toLowerCase() === $json.text.toLowerCase()) {\n    found = true;\n    price = row.json.Цена;\n    break;\n  }\n}\nreturn [{ json: { found, price } }];"
+      },
+      "name": "Check Product",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{$json[\"found\"]}}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "IF Product Found",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "url": "https://api-infobip.com/whatsapp/1/messages",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "={ \"from\": \"+44 7860 088970\", \"to\": {{$json[\"from\"]}}, \"content\": {\"type\": \"text\", \"text\": \"Цена: {{$json[\"price\"]}} тенге\"} }",
+        "headers": {
+          "Authorization": "App BFD5D5C30F6B060C7653FB442141908F",
+          "Content-Type": "application/json"
+        }
+      },
+      "name": "Send Price",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1250, 200]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "url": "https://api-inference.huggingface.co/models/gpt2",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "={\"inputs\": \"{{$json[\"text\"]}}\"}",
+        "headers": {
+          "Authorization": "Bearer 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",
+          "Content-Type": "application/json"
+        }
+      },
+      "name": "HuggingFace Response",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1250, 400]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "url": "https://api-infobip.com/whatsapp/1/messages",
